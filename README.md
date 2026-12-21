@@ -16,6 +16,32 @@ The system uses a Docker Compose configuration to run multiple GitHub Actions ru
 
 The main component is now a Go application (`runner-manager`) that provides comprehensive management of GitHub Actions runners.
 
+### Shared host capacity
+
+The scheduled runner manager allows 18 concurrent jobs across ten repository
+pools. Each runner accepts one job. Pools have a maximum of four slots.
+Auftrag One and OnSand each have four. Flatmo and fnlt each have two.
+The other six repositories have one each. Idle slots stay with their repository.
+
+Set pool sizes and starting IDs in `internal/config/default.go`. Keep IDs
+unique across repositories and preserve existing names. A local
+`runners-config.json` replaces these defaults and must fit the same limits.
+The job budget excludes Docker sibling containers started by jobs.
+
+Each listener container gets at most four CPUs and 16 GiB. The CPU set
+`0-7,16-23` matches the host slice. Verify the effective intersection with
+`ci-limits.sh status` and the listener's `cpuset.cpus.effective` before resizing.
+Check GitHub queue time, job duration, host memory pressure and active workers
+during overlapping runs before increasing the limits.
+
+The scheduled executable is `./runner-manager`. After changing the manager,
+run `go test ./...` and `go vet ./...`, build a new binary and install it
+atomically. The next idle refresh regenerates Compose. Running an old generated
+Compose file manually can restore obsolete capacity. The manager checks for
+local `Runner.Worker` processes before token requests and before shutdown.
+A new job can still arrive after the check. Schedule manual maintenance during
+a quiet period and verify the online runner count per repository afterwards.
+
 ### Installation
 
 #### Using Make

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -81,6 +83,20 @@ func main() {
 		}
 	}
 
+	if err := config.ValidateBudget(cfg); err != nil {
+		log.Fatalf("Invalid runner budget: %v", err)
+	}
+	if !skipDocker {
+		idle, err := fleetIdle()
+		if err != nil {
+			log.Fatalf("Cannot check for active jobs: %v", err)
+		}
+		if !idle {
+			log.Println("Skipping runner refresh while jobs are active")
+			return
+		}
+	}
+
 	// Update repository information and fetch tokens
 	if err := updateRepositoriesAndFetchTokens(&cfg, githubToken); err != nil {
 		log.Fatalf("Error updating repositories: %v", err)
@@ -124,6 +140,9 @@ func handleAddRepositories(cfg *types.Config, repos string, numRunners int, conf
 	}
 
 	if addedCount > 0 {
+		if err := config.ValidateBudget(*cfg); err != nil {
+			return err
+		}
 		// Save updated config
 		if err := config.Save(configFile, *cfg); err != nil {
 			log.Printf("Warning: Failed to save config: %v", err)
@@ -185,8 +204,29 @@ func generateAndDeployDockerCompose(cfg types.Config, skipDocker bool) error {
 	return nil
 }
 
+func fleetIdle() (bool, error) {
+	// Runner.Worker lives for the job, including its cleanup steps.
+	err := exec.Command("pgrep", "-x", "Runner.Worker").Run()
+	if err == nil {
+		return false, nil
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return true, nil
+	}
+	return false, fmt.Errorf("checking runner processes: %w", err)
+}
+
 // deployDockerContainers stops, updates, and starts Docker containers
 func deployDockerContainers(cfg types.Config) error {
+	// Token requests may have taken long enough for a new job to start.
+	idle, err := fleetIdle()
+	if err != nil {
+		return err
+	}
+	if !idle {
+		return fmt.Errorf("job started during refresh, leaving runners running")
+	}
 	// Stop existing containers
 	log.Println("Stopping current runners...")
 	if err := docker.RunDockerCompose("down"); err != nil {

@@ -33,6 +33,10 @@ services:
   {{.ServiceName}}:
     image: myoung34/github-runner:latest
     restart: "always"
+    cpus: 4
+    cpuset: "0-7,16-23"
+    mem_limit: 16g
+    memswap_limit: 16g
     environment:
       <<: *{{$repo.AnchorName}}
       REPO_URL: {{$repo.URL}}

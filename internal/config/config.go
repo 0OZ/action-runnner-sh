@@ -36,3 +36,30 @@ func Save(filename string, config types.Config) error {
 
 	return os.WriteFile(filename, data, 0644)
 }
+
+const (
+	maxFleetSize = 18
+	maxPoolSize  = 4
+)
+
+// ValidateBudget rejects pools that could exceed the shared host capacity.
+func ValidateBudget(cfg types.Config) error {
+	if len(cfg.Repositories) == 0 {
+		return fmt.Errorf("empty runner fleet")
+	}
+	total := 0
+	for _, repo := range cfg.Repositories {
+		count := len(repo.Runners)
+		if count == 0 {
+			return fmt.Errorf("%s needs at least one runner", repo.Name)
+		}
+		if count > maxPoolSize {
+			return fmt.Errorf("%s requests %d runners, pool limit is %d", repo.Name, count, maxPoolSize)
+		}
+		total += count
+	}
+	if total > maxFleetSize {
+		return fmt.Errorf("requested %d runners, host limit is %d", total, maxFleetSize)
+	}
+	return nil
+}

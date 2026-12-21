@@ -13,72 +13,83 @@ type RepoConfig struct {
 	Owner       string
 	Name        string
 	AnchorName  string
+	FirstRunner int
 	RunnerCount int
 }
 
 // getDefaultConfig returns a dynamically generated configuration
 func getDefaultConfig() types.Config {
-	// Define your repositories and how many runners each should have
+	// Keep runner names tied to their repositories when another pool shrinks.
 	repoConfigs := []RepoConfig{
 		{
 			Owner:       "0OZ",
 			Name:        "monorepo-frontend",
 			AnchorName:  "f-api-env",
-			RunnerCount: 3,
+			FirstRunner: 1,
+			RunnerCount: 1,
 		},
 		{
 			Owner:       "0OZ",
 			Name:        "auftrag-select-backend",
 			AnchorName:  "b-api-env",
-			RunnerCount: 3,
+			FirstRunner: 4,
+			RunnerCount: 1,
 		},
 		{
 			Owner:       "0OZ",
 			Name:        "Toolbox",
 			AnchorName:  "toolbox-api-env",
+			FirstRunner: 7,
 			RunnerCount: 1,
 		},
 		{
 			Owner:       "0OZ",
 			Name:        "auftrag-one",
 			AnchorName:  "aai",
-			RunnerCount: 15,
+			FirstRunner: 8,
+			RunnerCount: 4,
 		},
 		{
 			Owner:       "0OZ",
 			Name:        "onsand",
 			AnchorName:  "onsand",
-			RunnerCount: 25,
+			FirstRunner: 23,
+			RunnerCount: 4,
 		},
 		{
 			Owner:       "evest-io",
 			Name:        "notice-taxonomy",
 			AnchorName:  "notice-taxonomy",
-			RunnerCount: 3,
+			FirstRunner: 48,
+			RunnerCount: 1,
 		},
 		{
 			Owner:       "0OZ",
 			Name:        "auftrag-select-ext-tools",
 			AnchorName:  "ext-tools-api-env",
-			RunnerCount: 3,
+			FirstRunner: 51,
+			RunnerCount: 1,
 		},
 		{
 			Owner:       "0OZ",
 			Name:        "fnlt",
 			AnchorName:  "fnlt",
-			RunnerCount: 4,
+			FirstRunner: 54,
+			RunnerCount: 2,
 		},
 		{
 			Owner:       "0OZ",
 			Name:        "notchable",
 			AnchorName:  "notchable",
+			FirstRunner: 58,
 			RunnerCount: 1,
 		},
 		{
 			Owner:       "0OZ",
 			Name:        "flatmo",
 			AnchorName:  "flatmo",
-			RunnerCount: 4,
+			FirstRunner: 59,
+			RunnerCount: 2,
 		},
 	}
 
@@ -92,7 +103,6 @@ func generateConfig(repoConfigs []RepoConfig) types.Config {
 	}
 
 	usedDirs := make(map[string]bool)
-	runnerCounter := 1
 
 	for i, rc := range repoConfigs {
 		repo := types.Repository{
@@ -103,13 +113,13 @@ func generateConfig(repoConfigs []RepoConfig) types.Config {
 		}
 
 		for j := 0; j < rc.RunnerCount; j++ {
+			runnerID := rc.FirstRunner + j
 			runner := types.Runner{
-				ServiceName: fmt.Sprintf("service-%d", runnerCounter),
-				RunnerName:  fmt.Sprintf("runner-%d", runnerCounter),
+				ServiceName: fmt.Sprintf("service-%d", runnerID),
+				RunnerName:  fmt.Sprintf("runner-%d", runnerID),
 				WorkDir:     generateUniqueWorkDir(usedDirs),
 			}
 			repo.Runners[j] = runner
-			runnerCounter++
 		}
 
 		config.Repositories[i] = repo
